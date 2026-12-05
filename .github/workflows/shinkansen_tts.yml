@@ -1,0 +1,71 @@
+name: 新幹線車内放送ジェネレーター
+
+on:
+  workflow_dispatch:
+    inputs:
+      train_name:
+        description: '列車名（日本語）'
+        required: true
+        default: 'はくたか 560号'
+      train_name_en:
+        description: '列車名（英語）'
+        required: true
+        default: 'Hakutaka 560'
+      destination:
+        description: '行先（日本語）'
+        required: true
+        default: '東京'
+      destination_en:
+        description: '行先（英語）'
+        required: true
+        default: 'Tokyo'
+      stops:
+        description: '途中の停車駅（日本語・読点区切り）'
+        required: true
+        default: '長野、軽井沢、高崎、大宮、上野'
+      stops_en:
+        description: '途中の停車駅（英語）'
+        required: true
+        default: 'Nagano, Karuizawa, Takasaki, Omiya, and Ueno'
+      next_station:
+        description: '次の停車駅（日本語）'
+        required: true
+        default: '長野'
+      next_station_en:
+        description: '次の停車駅（英語）'
+        required: true
+        default: 'Nagano'
+
+jobs:
+  build-announcement:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: リポジトリのチェックアウト
+        uses: actions/checkout@v4
+
+      - name: Pythonのセットアップ
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 音声合成ライブラリのインストール
+        run: pip install gTTS
+
+      - name: 放送音声の生成
+        env:
+          TRAIN_NAME: ${{ github.event.inputs.train_name }}
+          TRAIN_NAME_EN: ${{ github.event.inputs.train_name_en }}
+          DESTINATION: ${{ github.event.inputs.destination }}
+          DESTINATION_EN: ${{ github.event.inputs.destination_en }}
+          STOPS: ${{ github.event.inputs.stops }}
+          STOPS_EN: ${{ github.event.inputs.stops_en }}
+          NEXT_STATION: ${{ github.event.inputs.next_station }}
+          NEXT_STATION_EN: ${{ github.event.inputs.next_station_en }}
+        run: python generate_announcement.py
+
+      - name: 生成された音声ファイルの保存（Artifact）
+        uses: actions/upload-artifact@v4
+        with:
+          name: shinkansen-announcement
+          path: output/
