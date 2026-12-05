@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>新幹線 車掌放送パネル DX</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; padding: 15px; max-width: 650px; margin: auto; }
+    h1 { font-size: 1.3rem; text-align: center; color: #38bdf8; border-bottom: 2px solid #38bdf8; padding-bottom: 8px; margin-top: 5px; }
+    .card { background: #1e293b; padding: 15px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .card-title { font-size: 0.95rem; font-weight: bold; color: #cbd5e1; margin-bottom: 10px; border-left: 4px solid #38bdf8; padding-left: 8px; }
+    label { display: block; font-size: 0.8rem; color: #94a3b8; margin-top: 8px; }
+    input, select { width: 100%; padding: 9px; margin-top: 3px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 0.95rem; box-sizing: border-box; }
+    .row { display: flex; gap: 8px; }
+    .row > div { flex: 1; }
+    
+    button { width: 100%; padding: 12px 8px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: 0.15s; color: white; }
+    button:active { transform: scale(0.97); }
+    
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    
+    /* ボタンカラー */
+    .btn-main { background: #0284c7; font-size: 1.05rem; padding: 14px; margin-top: 12px; }
+    .btn-chime { background: #0d9488; }
+    .btn-arrive { background: #2563eb; }
+    .btn-warn { background: #d97706; }
+    .btn-delay { background: #7c3aed; }
+    .btn-emerg { background: #dc2626; border: 2px solid #fca5a5; animation: pulse 2s infinite; }
+    .btn-stop { background: #475569; margin-top: 10px; }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+
+    .script-box { background: #020617; padding: 12px; border-radius: 8px; font-size: 0.85rem; line-height: 1.5; white-space: pre-wrap; color: #6ee7b7; border: 1px solid #334155; }
+  </style>
+</head>
+<body>
+  <h1>🚄 新幹線 車掌放送パネル DX</h1>
+
+  <!-- 緊急・ワンタッチボタンエリア -->
+  <div class="card">
+    <div class="card-title">🚨 緊急・ワンタッチ放送ボタン</div>
+    <div class="grid-2">
+      <button class="btn-emerg" onclick="playEmergency('brake')">⚠️ 緊急停車（急ブレーキ）</button>
+      <button class="btn-emerg" onclick="playEmergency('quake')">🌋 緊急地震速報・停止</button>
+      <button class="btn-chime" onclick="playChimeAndTalk('chime_only')">🔔 車内チャイムのみ</button>
+      <button class="btn-arrive" onclick="playPreset('arrive')">🚉 まもなく到着放送</button>
+      <button class="btn-warn" onclick="playPreset('door')">🚪 駆け込み乗車・ドア注意</button>
+      <button class="btn-warn" onclick="playPreset('seat')">💺 自由席・指定席案内</button>
+      <button class="btn-delay" onclick="playPreset('delay')">🕒 列車遅延のお詫び</button>
+      <button class="btn-delay" onclick="playPreset('signal')">🚦 信号待ち一時停車</button>
+    </div>
+    <button class="btn-stop" onclick="stopAll()">⏹ すべての放送・音を強制停止</button>
+  </div>
+
+  <!-- 列車設定エリア -->
+  <div class="card">
+    <div class="card-title">⚙️ 列車・停車駅の設定</div>
+    <label>路線名</label>
+    <select id="line">
+      <option value="北陸新幹線|Hokuriku Shinkansen">北陸新幹線</option>
+      <option value="東海道新幹線|Tokaido Shinkansen">東海道新幹線</option>
+      <option value="東北新幹線|Tohoku Shinkansen">東北新幹線</option>
+      <option value="上越新幹線|Joetsu Shinkansen">上越新幹線</option>
+    </select>
+
+    <div class="row">
+      <div>
+        <label>列車名（日本語）</label>
+        <input type="text" id="trainJp" value="はくたか 560号">
+      </div>
+      <div>
+        <label>列車名（英語）</label>
+        <input type="text" id="trainEn" value="Hakutaka 560">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>行先（日本語）</label>
+        <input type="text" id="destJp" value="東京">
+      </div>
+      <div>
+        <label>行先（英語）</label>
+        <input type="text" id="destEn" value="Tokyo">
+      </div>
+    </div>
+
+    <label>途中の停車駅（日本語 / 英語）</label>
+    <input type="text" id="stopsJp" value="長野、軽井沢、高崎、大宮、上野">
+    <input type="text" id="stopsEn" value="Nagano, Karuizawa, Takasaki, Omiya, and Ueno">
+
+    <div class="row">
+      <div>
+        <label>次の停車駅（日本語）</label>
+        <input type="text" id="nextJp" value="長野">
+      </div>
+      <div>
+        <label>次の停車駅（英語）</label>
+        <input type="text" id="nextEn" value="Nagano">
+      </div>
+    </div>
+
+    <label>出口の方向</label>
+    <select id="door">
+      <option value="左側|left">左側</option>
+      <option value="右側|right">右側</option>
+    </select>
+
+    <button class="btn-main" onclick="playDeparture()">🔊 チャイム ＋ 発車・停車駅案内を再生</button>
+  </div>
+
+  <!-- 原稿モニター -->
+  <div class="card">
+    <div class="card-title">📟 放送モニター</div>
+    <div id="preview" class="script-box">上のボタンを押すと放送が再生されます</div>
+  </div>
+
+  <script>
+    // Web Audio API で新幹線風のチャイム音・警報音を合成
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playTone(freq, startTime, duration, type = 'sine', volume = 0.2) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(volume, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + duration);
+    }
+
+    // 新幹線4打点チャイム風メロディ
+    function triggerChime() {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      playTone(523.25, now, 0.5, 'triangle', 0.25);        // ド
+      playTone(659.25, now + 0.35, 0.5, 'triangle', 0.25); // ミ
+      playTone(783.99, now + 0.70, 0.5, 'triangle', 0.25); // ソ
+      playTone(1046.50, now + 1.05, 1.2, 'triangle', 0.3); // 高いド
+      return 1900; // チャイムの長さ(ms)
+    }
+
+    // 緊急警報音（ピー・ピー）
+    function triggerAlarm() {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      for (let i = 0; i < 4; i++) {
+        playTone(880, now + i * 0.3, 0.15, 'square', 0.15);
+      }
+      return 1300;
+    }
+
+    function speakText(jp, en, rate = 0.95) {
+      window.speechSynthesis.cancel();
+      document.getElementById('preview').textContent = `【日本語】\n${jp}\n\n【English】\n${en}`;
+
+      if (jp) {
+        const uJp = new SpeechSynthesisUtterance(jp);
+        uJp.lang = 'ja-JP';
+        uJp.rate = rate;
+        window.speechSynthesis.speak(uJp);
+      }
+      if (en) {
+        const uEn = new SpeechSynthesisUtterance(en);
+        uEn.lang = 'en-US';
+        uEn.rate = rate;
+        window.speechSynthesis.speak(uEn);
+      }
+    }
+
+    // 1. チャイム＋発車案内
+    function playDeparture() {
+      stopAll();
+      const wait = triggerChime();
+      const [lineJp, lineEn] = document.getElementById('line').value.split('|');
+      const trainJp = document.getElementById('trainJp').value;
+      const trainEn = document.getElementById('trainEn').value;
+      const destJp = document.getElementById('destJp').value;
+      const destEn = document.getElementById('destEn').value;
+      const stopsJp = document.getElementById('stopsJp').value;
+      const stopsEn = document.getElementById('stopsEn').value;
+      const nextJp = document.getElementById('nextJp').value;
+      const nextEn = document.getElementById('nextEn').value;
+      const [doorJp, doorEn] = document.getElementById('door').value.split('|');
+
+      const jp = `今日も、${lineJp}をご利用くださいまして、ありがとうございます。この電車は、${trainJp}、${destJp}行きです。途中の停車駅は、${stopsJp}です。次は、${nextJp}、${nextJp}です。お出口は、${doorJp}です。`;
+      const en = `Ladies and gentlemen, welcome aboard the ${lineEn}. This is the ${trainEn} superexpress bound for ${destEn}. We will be stopping at ${stopsEn} stations before arriving at ${destEn} terminal. The next station is ${nextEn}. The doors on the ${doorEn} side will open.`;
+
+      setTimeout(() => speakText(jp, en, 0.95), wait);
+    }
+
+    // 2. チャイムのみ
+    function playChimeAndTalk() {
+      stopAll();
+      triggerChime();
+      document.getElementById('preview').textContent = "♪ 車内チャイムを鳴らしました";
+    }
+
+    // 3. 緊急停車・地震ボタン
+    function playEmergency(type) {
+      stopAll();
+      const wait = triggerAlarm();
+      let jp = "", en = "";
+
+      if (type === 'brake') {
+        jp = "緊急停車します！ご注意ください！緊急停車します！お立ちのお客様は、つり革や手すりにしっかりとおつかまりください！";
+        en = "Emergency stop! Please hold on to a handrail or strap immediately!";
+      } else if (type === 'quake') {
+        jp = "緊急地震速報を受信したため、緊急停車します！強い揺れに備え、姿勢を低くして頭を守ってください！";
+        en = "Emergency stop due to an earthquake warning! Please duck down and protect your head!";
+      }
+
+      setTimeout(() => speakText(jp, en, 1.15), wait);
+    }
+
+    // 4. 各種プリセットボタン
+    function playPreset(type) {
+      stopAll();
+      const nextJp = document.getElementById('nextJp').value;
+      const nextEn = document.getElementById('nextEn').value;
+      const [doorJp, doorEn] = document.getElementById('door').value.split('|');
+      let jp = "", en = "", useChime = false;
+
+      if (type === 'arrive') {
+        useChime = true;
+        jp = `まもなく、${nextJp}、${nextJp}です。お出口は、${doorJp}です。お忘れ物のございませんよう、お支度ください。今日も、新幹線をご利用くださいまして、ありがとうございました。`;
+        en = `We will soon make a brief stop at ${nextEn}. The doors on the ${doorEn} side will open. Please be sure to take all your belongings with you.`;
+      } else if (type === 'door') {
+        jp = "ドアが閉まります。駆け込み乗車は大変危険ですのでおやめください。荷物や体が挟まれないようご注意ください。";
+        en = "The doors are closing. Please do not rush onto the train.";
+      } else if (type === 'seat') {
+        jp = "この列車の自由席は、1号車から4号車です。その他の車両はすべて指定席となっております。";
+        en = "Cars 1 through 4 are for passengers without seat reservations. All other cars are reserved seating only.";
+      } else if (type === 'delay') {
